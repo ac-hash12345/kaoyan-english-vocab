@@ -271,6 +271,8 @@ const reviewBooks = new Map();
 const reviewIntervals = [1, 3, 7, 14, 30];
 const reviewDeadline = Date.parse('2026-12-18T00:00:00+08:00');
 const roundTarget = 3;
+const minute = 60 * 1000;
+const sprintWait = [0, 2 * 60 * minute, 8 * 60 * minute];
 let learning = {};
 const reviewTimers = new Map();
 let review = null;
@@ -300,9 +302,9 @@ function reviewRounds(record) {
 }
 function nextDue(record, now) {
   if (record?.mastered) return Infinity;
-  if (now < reviewDeadline && !Number.isInteger(record?.sprintRounds)) return 0;
-  if (!Number.isFinite(record?.due)) return 0;
   const remaining = roundTarget - reviewRounds(record);
+  if (now < reviewDeadline && remaining > 0 && !Number.isFinite(record?.sprintPlannedAt)) return 0;
+  if (!Number.isFinite(record?.due)) return 0;
   if (now < reviewDeadline && remaining > 0) {
     const latest = reviewDeadline - Math.max(1, remaining * 60 * 1000);
     return Math.min(record.due, latest);
@@ -339,7 +341,7 @@ function updateReviewBook(suffix, words) {
   if (active.length) {
     const remaining = active.filter(word => reviewRounds(learning[word.id]) < roundTarget).length;
     if (now < reviewDeadline) {
-      status.push('12 月 17 日前认识三轮：' + (active.length - remaining) + ' / ' + active.length + ' 词达标。');
+      status.push('12 月 18 日前认识三轮：' + (active.length - remaining) + ' / ' + active.length + ' 词达标。');
     }
     if (due) {
       status.push('当前待复习 ' + due + ' 词。');
@@ -369,9 +371,10 @@ function recordRating(id, rating, now) {
   const remaining = roundTarget - rounds;
   if (now < reviewDeadline && remaining > 0) {
     const gap = Math.floor((reviewDeadline - now - 1) / (remaining + 1));
-    next.due = Math.min(next.due, now + Math.max(0, gap));
+    const catchUp = rating === 'good' ? sprintWait[rounds] : rating === 'hard' ? 15 * minute : 10 * minute;
+    next.due = now + Math.min(catchUp, Math.max(0, gap));
   }
-  learning[id] = {...next, sprintRounds: rounds, mastered: false};
+  learning[id] = {...next, sprintRounds: rounds, sprintPlannedAt: now, mastered: false};
 }
 function refreshReviewBooks() {
   readReviewProgress();
