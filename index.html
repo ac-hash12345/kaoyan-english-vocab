@@ -549,12 +549,14 @@ reviewNext.addEventListener('click', () => {
   else reviewDialog.close();
 });
 function scheduleWithinRound(word, rating) {
-  if ((rating === 'again' || rating === 'hard') && !review.retried.has(word.id)) {
-    review.completed.delete(word.id);
+  if (rating === 'good' || rating === 'mastered') {
+    review.completed.add(word.id);
+    return;
+  }
+  review.completed.delete(word.id);
+  if (!review.retried.has(word.id)) {
     review.retried.add(word.id);
     review.queue.splice(Math.min(3, review.queue.length), 0, word);
-  } else {
-    review.completed.add(word.id);
   }
 }
 function syncReviewedWord(word) {
@@ -562,7 +564,8 @@ function syncReviewedWord(word) {
   renderReviewStats();
   reviewRoundsLabel.textContent = learning[word.id]?.mastered ? '已掌握' : Date.now() < reviewDeadline
     ? '认识 ' + Math.min(roundTarget, reviewRounds(learning[word.id])) + ' / ' + roundTarget + ' 轮' : '';
-  reviewNext.textContent = review.queue.length ? '下一个词' : '完成本轮';
+  reviewNext.textContent = review.queue.length ? '下一个词'
+    : review.completed.size === review.total ? '完成本轮' : '结束本轮';
 }
 reviewDialog.addEventListener('click', event => {
   const button = event.target.closest('button[data-rating]');
